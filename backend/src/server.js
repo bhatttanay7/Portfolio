@@ -8,7 +8,6 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { readUsers, updateUsers } from "./authStore.js";
-import { sendAccountEmail } from "./mailer.js";
 import { readReviews, updateReviews } from "./reviewStore.js";
 import { readSite, saveSite } from "./store.js";
 import cors from "cors";
@@ -27,8 +26,6 @@ const rateLimits = new Map();
 const sessionCookie = "portfolio_session";
 const regularSessionMs = 8 * 60 * 60 * 1000;
 const rememberedSessionMs = 30 * 24 * 60 * 60 * 1000;
-const activationLifetimeMs = 24 * 60 * 60 * 1000;
-const resetLifetimeMs = 60 * 60 * 1000;
 const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
 const scrypt = promisify(crypto.scrypt);
 const dummyPasswordHash = `scrypt$static-salt$${"0".repeat(128)}`;
@@ -168,15 +165,6 @@ function rateLimit({ windowMs, limit }) {
   };
 }
 
-function digestToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
-
-function createToken() {
-  const token = crypto.randomBytes(32).toString("base64url");
-  return { token, hash: digestToken(token) };
-}
-
 function safeUser(user) {
   return { id: user.id, name: user.name, email: user.email, role: isAdminEmail(user.email) ? "admin" : user.role };
 }
@@ -214,7 +202,7 @@ async function findSessionUser(req) {
     return null;
   }
   const user = (await readUsers()).find((item) => item.id === session.userId);
-  if (!user || !user.activatedAt) {
+  if (!user) {
     sessions.delete(token);
     return null;
   }
@@ -224,7 +212,7 @@ async function findSessionUser(req) {
 async function requireAuth(req, res, next) {
   try {
     const auth = await findSessionUser(req);
-    if (!auth) return res.status(401).json({ error: "Sign in with an activated account to continue." });
+    if (!auth) return res.status(401).json({ error: "Sign in to continue." });
     req.auth = auth;
     next();
   } catch (error) {
@@ -235,7 +223,7 @@ async function requireAuth(req, res, next) {
 async function requireAdmin(req, res, next) {
   try {
     const auth = await findSessionUser(req);
-    if (!auth) return res.status(401).json({ error: "Sign in with an activated account to continue." });
+    if (!auth) return res.status(401).json({ error: "Sign in to continue." });
     if (!isAdminEmail(auth.user.email) && auth.user.role !== "admin") {
       return res.status(403).json({ error: "This account does not have administrator access." });
     }
@@ -274,100 +262,25 @@ app.post("/api/auth/register", requireSameOrigin, rateLimit({ windowMs: 15 * 60 
 
   try {
     const { name, email, password } = input.data;
-    const { token, hash } = createToken();
     const passwordHash = await hashPassword(password);
     const result = await updateUsers((users) => {
       const existing = users.find((user) => user.email === email);
-      if (existing?.activatedAt) return { users, result: "already-registered" };
-      if (existing) {
-        existing.name = name;
-        existing.passwordHash = passwordHash;
-        existing.activationTokenHash = hash;
-        existing.activationExpiresAt = Date.now() + activationLifetimeMs;
-        return { users, result: "pending" };
-      }
+      if (existing) return { users, result: "already-registered" };
       users.push({
         id: crypto.randomUUID(),
         name,
         email,
         passwordHash,
         role: "member",
-        createdAt: new Date().toISOString(),
-        activationTokenHash: hash,
-        activationExpiresAt: Date.now() + activationLifetimeMs
+        createdAt: new Date().toISOString()
       });
       return { users, result: "created" };
     });
 
     if (result === "already-registered") {
-      return res.status(409).json({ error: "An account with this email already exists. Please sign in or reset your password." });
+      return res.status(409).json({ error: "An account with this email already exists. Please sign in." });
     }
-    const activationUrl = new URL("/activate", process.env.PUBLIC_URL || "http://localhost:5173");
-    activationUrl.searchParams.set("token", token);
-    try {
-      await sendAccountEmail({
-        to: email,
-        subject: "Activate your Tanay portfolio account",
-        title: "Verify your email",
-        message: `Hi ${name}, activate your account to read full project case studies and articles.`,
-        action: "Activate account",
-        url: activationUrl.toString()
-      });
-    } catch (error) {
-      console.error("Activation email delivery failed:", error.message);
-      return res.status(503).json({ error: "Your account is saved but the activation email could not be sent. Check the email configuration and try registering again to resend it." });
-    }
-    res.status(201).json({ message: "Account created. Check your email and activate your account before signing in." });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/auth/activate", requireSameOrigin, rateLimit({ windowMs: 15 * 60 * 1000, limit: 12 }), async (req, res, next) => {
-  const token = typeof req.body?.token === "string" ? req.body.token : "";
-  if (!token || token.length > 200) return res.status(400).json({ error: "The activation link is invalid or expired." });
-  try {
-    const hash = digestToken(token);
-    const user = await updateUsers((users) => {
-      const match = users.find((item) => item.activationTokenHash === hash && item.activationExpiresAt > Date.now());
-      if (!match) return { users, result: null };
-      match.activatedAt = new Date().toISOString();
-      delete match.activationTokenHash;
-      delete match.activationExpiresAt;
-      return { users, result: match };
-    });
-    if (!user) return res.status(400).json({ error: "The activation link is invalid or expired. Register again to receive a new one." });
-    res.json({ message: "Your email is verified. You can now sign in." });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/auth/resend-activation", requireSameOrigin, rateLimit({ windowMs: 15 * 60 * 1000, limit: 5 }), async (req, res, next) => {
-  const parsed = z.object({ email: emailSchema }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Enter a valid email address." });
-  try {
-    const { email } = parsed.data;
-    const { token, hash } = createToken();
-    const pending = await updateUsers((users) => {
-      const user = users.find((item) => item.email === email && !item.activatedAt);
-      if (!user) return { users, result: null };
-      user.activationTokenHash = hash;
-      user.activationExpiresAt = Date.now() + activationLifetimeMs;
-      return { users, result: user };
-    });
-    if (!pending) return res.json({ message: "If this email has a pending account, a new activation link will be sent." });
-    const activationUrl = new URL("/activate", process.env.PUBLIC_URL || "http://localhost:5173");
-    activationUrl.searchParams.set("token", token);
-    await sendAccountEmail({
-      to: email,
-      subject: "Your account activation link",
-      title: "Verify your email",
-      message: `Hi ${pending.name}, use this link to activate your account.`,
-      action: "Activate account",
-      url: activationUrl.toString()
-    });
-    res.json({ message: "A new activation link has been sent." });
+    res.status(201).json({ message: "Account created. You can now sign in." });
   } catch (error) {
     next(error);
   }
@@ -381,7 +294,6 @@ app.post("/api/auth/login", requireSameOrigin, rateLimit({ windowMs: 15 * 60 * 1
     const user = users.find((item) => item.email === input.data.email);
     const passwordValid = await verifyPassword(input.data.password, user?.passwordHash);
     if (!user || !passwordValid) return res.status(401).json({ error: "Email or password is incorrect." });
-    if (!user.activatedAt) return res.status(403).json({ error: "Activate your account from the email we sent before signing in.", code: "ACCOUNT_NOT_ACTIVATED" });
 
     const rememberMe = input.data.rememberMe === true;
     const token = crypto.randomBytes(32).toString("base64url");
@@ -450,7 +362,7 @@ app.put("/api/me/likes", requireSameOrigin, requireAuth, rateLimit({ windowMs: 1
         }
       };
     });
-    if (!saved) return res.status(401).json({ error: "Sign in with an activated account to continue." });
+    if (!saved) return res.status(401).json({ error: "Sign in to continue." });
     const ids = input.data.kind === "project" ? saved.likedProjectIds : saved.likedArticleIds;
     res.json({ ...saved, kind: input.data.kind, id: input.data.id, liked: ids.includes(input.data.id) });
   } catch (error) {
@@ -520,75 +432,6 @@ app.post("/api/auth/logout", requireSameOrigin, requireAuth, (req, res) => {
   sessions.delete(req.auth.token);
   res.clearCookie(sessionCookie, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/" });
   res.json({ ok: true });
-});
-
-app.post("/api/auth/forgot-password", requireSameOrigin, rateLimit({ windowMs: 15 * 60 * 1000, limit: 5 }), async (req, res, next) => {
-  const parsed = z.object({ email: emailSchema }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Enter a valid email address." });
-  try {
-    const { email } = parsed.data;
-    const { token, hash } = createToken();
-    const user = await updateUsers((users) => {
-      const match = users.find((item) => item.email === email && item.activatedAt);
-      if (!match) return { users, result: null };
-      match.resetTokenHash = hash;
-      match.resetExpiresAt = Date.now() + resetLifetimeMs;
-      return { users, result: match };
-    });
-    if (user) {
-      const resetUrl = new URL("/reset-password", process.env.PUBLIC_URL || "http://localhost:5173");
-      resetUrl.searchParams.set("token", token);
-      try {
-        await sendAccountEmail({
-          to: email,
-          subject: "Reset your Tanay portfolio password",
-          title: "Choose a new password",
-          message: `Hi ${user.name}, we received a request to reset your password. This link expires in one hour.`,
-          action: "Reset password",
-          url: resetUrl.toString()
-        });
-      } catch (error) {
-        console.error("Password reset email delivery failed:", error.message);
-      }
-    }
-    res.json({ message: "If an activated account uses that email, password reset instructions will be sent." });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/auth/reset-password", requireSameOrigin, rateLimit({ windowMs: 15 * 60 * 1000, limit: 8 }), async (req, res, next) => {
-  const input = z.object({ token: z.string().min(1).max(200), password: passwordSchema }).safeParse(req.body);
-  if (!input.success) return res.status(400).json({ error: "Provide a valid reset link and a password with at least 12 characters." });
-  try {
-    const hash = digestToken(input.data.token);
-    const user = await updateUsers((users) => {
-      const match = users.find((item) => item.resetTokenHash === hash && item.resetExpiresAt > Date.now() && item.activatedAt);
-      if (!match) return { users, result: null };
-      return { users, result: match };
-    });
-    if (!user) return res.status(400).json({ error: "The reset link is invalid or expired. Request a new one." });
-    const passwordHash = await hashPassword(input.data.password);
-    await updateUsers((users) => {
-      const match = users.find((item) => item.id === user.id);
-      if (!match || match.resetTokenHash !== hash || match.resetExpiresAt <= Date.now()) {
-        return { users, result: false };
-      }
-      match.passwordHash = passwordHash;
-      delete match.resetTokenHash;
-      delete match.resetExpiresAt;
-      return { users, result: true };
-    }).then((updated) => {
-      if (!updated) throw new Error("The reset link is invalid or expired. Request a new one.");
-    });
-    for (const [sessionToken, session] of sessions) {
-      if (session.userId === user.id) sessions.delete(sessionToken);
-    }
-    res.json({ message: "Password updated. Sign in with your new password." });
-  } catch (error) {
-    if (error.message.startsWith("The reset link")) return res.status(400).json({ error: error.message });
-    next(error);
-  }
 });
 
 app.get("/api/members/details", requireAuth, async (_req, res, next) => {

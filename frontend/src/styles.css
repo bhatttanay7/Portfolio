@@ -523,9 +523,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .auth-field { display: grid; gap: 7px; color: var(--page-ink); font-size: 12px; font-weight: 600; }
 .auth-field input { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; outline: none; background: var(--surface); color: var(--page-ink); font-size: 13px; }
 .auth-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
+.auth-password { position: relative; }
+.auth-password input { padding-right: 44px; }
+.password-visibility { position: absolute; top: 50%; right: 8px; display: grid; width: 32px; height: 32px; place-items: center; padding: 0; transform: translateY(-50%); border: 0; border-radius: 7px; background: transparent; color: var(--body-muted); cursor: pointer; }
+.password-visibility:hover { color: var(--page-ink); }
+.password-visibility:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.password-visibility svg { width: 18px; height: 18px; }
 .auth-field small { color: var(--body-muted); font-size: 10px; font-weight: 400; }
-.auth-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
-.auth-options > a, .auth-switch a, .auth-message a, .auth-error a { color: var(--accent); font-weight: 600; }
+.auth-options { display: flex; align-items: center; gap: 12px; font-size: 11px; }
+.auth-switch a, .auth-message a, .auth-error a { color: var(--accent); font-weight: 600; }
 .remember-option { display: inline-flex; align-items: center; gap: 7px; color: var(--body-muted); cursor: pointer; }
 .remember-option input { width: 15px; height: 15px; accent-color: var(--accent); }
 .auth-submit { width: 100%; min-height: 47px; margin-top: 2px; }

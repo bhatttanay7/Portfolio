@@ -711,11 +711,7 @@ export default function App() {
             ? `Me — ${site.profile.name}`
           : post?.title || project?.title || ({
             "/login": "Sign in",
-            "/register": "Create account",
-            "/forgot-password": "Reset password",
-            "/activate": "Activate account",
-            "/reset-password": "Choose a new password",
-            "/resend-activation": "Resend activation"
+            "/register": "Create account"
           }[path] || (path.startsWith("/admin") ? "Admin" : "Not found"));
     document.title = title;
   }, [location.pathname, site]);
@@ -724,11 +720,7 @@ export default function App() {
   if (location.pathname.startsWith("/admin")) return <><Admin site={site} setSite={setSite} api={api} dark={dark} toggle={toggle} /><BackToTop accent={site.theme.accent} /></>;
   const authRoute = {
     "/login": "login",
-    "/register": "register",
-    "/forgot-password": "forgot",
-    "/activate": "activate",
-    "/reset-password": "reset-password",
-    "/resend-activation": "resend-activation"
+    "/register": "register"
   }[location.pathname];
   if (authRoute) return <><AuthPage api={api} site={site} dark={dark} toggle={toggle} mode={authRoute} /><BackToTop accent={site.theme.accent} /></>;
 
