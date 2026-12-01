@@ -40,7 +40,44 @@ This project is configured to host the React frontend on Netlify and the Express
 4. Import the same GitHub repository into Netlify. The checked-in `netlify.toml` sets the frontend base directory to `frontend`, builds with `npm run build`, and publishes `dist`. Confirm the Netlify site URL matches the `FRONTEND_ORIGIN` configured in Render.
 5. After Netlify deploys, open `https://your-site.netlify.app/api/health`. It should also return `{"ok":true}` through the Netlify proxy. Then test the public site and sign-in/admin flows.
 
-The backend's CORS allow-origin is configured from `FRONTEND_ORIGIN` (with the current Netlify URL as a fallback), credentials are enabled, and trailing slashes are normalized. The frontend calls relative `/api/...` URLs, so Netlify's rewrite proxies those requests to Render and keeps session cookies same-origin. `VITE_API_URL` is not read by the current frontend; remove that unused variable from Netlify rather than relying on it to route requests. A successful Render health check only confirms that the API process and database connection are up. A 404 on the Netlify `/api/...` path usually means the Netlify rewrite targets the wrong Render URL, or the requested API route does not exist.
+The backend's CORS allow-origin ![alt text](image.png)th the current Netlify URL as a fallback), credentials are enabled, and trailing slashes are normalized. The frontend calls relative `/api/...` URLs, so Netlify's rewrite proxies those requests to Render and keeps session cookies same-origin. `VITE_API_URL` is not read by the current frontend; remove that unused variable from Netlify rather than relying on it to route requests. A successful Render health check only confirms that the API process and database connection are up. A 404 on the Netlify `/api/...` path usually means the Netlify rewrite targets the wrong Render URL, or the requested API route does not exist.
+
+### Connect Render PostgreSQL to pgAdmin 4 (Windows)
+
+The screenshots show three separate issues to fix:
+
+- The **General → Name** field is empty. This is only a label for pgAdmin; enter something like `Render portfolio`.
+- The **Connection → Host name/address** must contain only an external hostname. The Render page labels the hostname in the screenshots as **internal**; that internal hostname works from Render services, not from pgAdmin on your computer. Use the database's **External Database URL** instead.
+- **Parameters → SSL mode** is currently `prefer`. Select `require` for the external connection.
+
+One screenshot had `USER:PASSWORD@HOST` in **Host name/address**; the latest screenshot has Render's internal hostname there instead. Both are incorrect for pgAdmin on your computer. After rotating the credential below, click that field, press **Ctrl+A**, and replace everything with only the hostname from Render's **External Database URL**. Render may omit the port in its URL. In `postgresql://USER:PASSWORD@EXTERNAL_HOST/DATABASE`, enter only `EXTERNAL_HOST` as the host and enter the default PostgreSQL port `5432` separately. Do not type the placeholder text or angle brackets.
+
+Do not use the internal hostname shown in Render's **Hostname** field; that address is only for Render services. Do not put the username, password, `@`, `postgresql://`, or `:5432` in pgAdmin's **Host name/address** field.
+
+**Security first:** the latest screenshots show the database password in clear text. Treat it as exposed and rotate it before continuing:
+
+1. In Render, open `portfolio-db` → **Info** → **Credential Rotation** → **+ New default credential**. Create a new username/password and keep them private.
+2. Update the backend service to use the new credentials. If it is Blueprint-managed, sync the Blueprint and redeploy `portfolio-2`. Otherwise, open the backend service's **Environment** settings, update `DATABASE_URL` to the new **internal** database URL, save, and redeploy.
+3. After the app and pgAdmin work with the new credential, remove the old credential in Render's **Credential Rotation** section if available. See [Render's credential rotation guide](https://render.com/docs/postgresql-credentials).
+
+Now create a separate pgAdmin connection:
+
+1. Right-click **Servers** → **Register** → **Server**.
+2. On **General**, enter a label, for example `Render portfolio`. This is required; it is not the database name.
+3. On **Connection**, copy the details from Render's **external** connection URL/details, using the new credential:
+   - **Host name/address:** only the external hostname. In `postgresql://USER:PASSWORD@HOST/DATABASE`, it is the part after `@` and before `/`. If the URL includes `:5432`, stop before the colon instead. Do not include the scheme, username, password, `@`, or port. Do not use the internal hostname shown in the Render **Hostname** field.
+   - **Port:** `5432`.
+   - **Maintenance database:** the exact database name from Render's **Database** field / final URL segment. Your screenshots show `portfolio_db_osu0`; use the value currently displayed in your dashboard.
+   - **Username** and **Password:** enter them in their separate fields. Never paste the complete URL into **Host name/address**.
+   - **Save password?** is optional; use it only on a trusted computer.
+4. Open **Parameters**. In the existing **SSL mode** row, change `prefer` to `require`.
+5. Click **Save**. Expand **Servers** → your new server → **Databases** → your database → **Schemas** → **public** → **Tables**. Right-click a table → **View/Edit Data** → **All Rows**.
+
+If pgAdmin says `failed to resolve host 'dpg-...-a'`, the Host field still has Render's **internal** hostname (shown in the dashboard's **Hostname** field). Replace it with the external hostname from **External Database URL**: use the part after `@` and before `/`, or before `:5432` if the URL includes a port. If it still fails, confirm the database status is **Available**, the new username/password are being used, and your computer's public IP is allowed in Render's **Networking** settings. Do not share the connection URL or screenshots containing credentials.
+
+**Data-retention warning:** your Render dashboard screenshot says this free database is scheduled to expire on **December 31, 2026**. Upgrade to a paid plan or export/backup the data before the date shown in Render; otherwise Render may delete the database.
+
+The backend creates the database schema when it starts with `DATABASE_URL`. The MySQL export was previously checked with a dry run only; its rows will not appear in Render until you complete the actual import below. The account table contains personal information and password hashes, so do not share its contents or screenshots.
 
 ### Importing the local MySQL database
 
