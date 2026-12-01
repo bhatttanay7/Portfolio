@@ -14,7 +14,10 @@ import { readSite, saveSite } from "./store.js";
 import cors from "cors";
 
 const app = express();
-app.use(cors({ origin: "https://tanay-port-folio.netlify.app" }));
+app.use(cors({
+    origin: "https://tanay-port-folio.netlify.app",
+    credentials: true
+}));
 app.use(express.json());
 const port = Number(process.env.PORT || 4000);
 const sessions = new Map();
@@ -184,12 +187,12 @@ function isAdminEmail(email) {
 }
 
 function setSessionCookie(res, token, rememberMe) {
-  const options = {
+const options = {
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/"
-  };
+};
   if (rememberMe) options.maxAge = rememberedSessionMs;
   res.cookie(sessionCookie, token, options);
 }
