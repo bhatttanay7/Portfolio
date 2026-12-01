@@ -1,3 +1,9 @@
+databases:
+  - name: portfolio-db
+    databaseName: tanay_portfolio
+    user: portfolio_user
+    plan: free
+
 services:
   - type: web
     name: portfolio-2
@@ -11,6 +17,10 @@ services:
         value: production
       - key: FRONTEND_ORIGIN
         sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: portfolio-db
+          property: connectionString
       - key: ADMIN_EMAIL
         value: bhatttanay24@gmail.com
       - key: PUBLIC_URL

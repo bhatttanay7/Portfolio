@@ -12,6 +12,7 @@ import { sendAccountEmail } from "./mailer.js";
 import { readReviews, updateReviews } from "./reviewStore.js";
 import { readSite, saveSite } from "./store.js";
 import cors from "cors";
+import { databaseEnabled, initializeDatabase, pool } from "./database.js";
 
 const frontendOrigin = (process.env.FRONTEND_ORIGIN || "https://tanay-port-folio.netlify.app").replace(/\/+$/, "");
 const app = express();
@@ -102,7 +103,14 @@ const siteSchema = z.object({
   }
 });
 
-app.get("/api/health", (_req, res) => res.json({ ok: true }));
+app.get("/api/health", async (_req, res, next) => {
+  try {
+    if (databaseEnabled) await pool.query("SELECT 1");
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -642,6 +650,7 @@ app.use((error, _req, res, _next) => {
 
 const PORT = process.env.PORT || 5000;
 
+await initializeDatabase();
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });
