@@ -14,7 +14,8 @@ import { readSite, saveSite } from "./store.js";
 import cors from "cors";
 
 const app = express();
-app.use(cors({ origin: "https://mywebsite.netlify.app" }));
+app.use(cors({ origin: "https://tanay-port-folio.netlify.app" }));
+app.use(express.json());
 const port = Number(process.env.PORT || 4000);
 const sessions = new Map();
 const rateLimits = new Map();
