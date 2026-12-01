@@ -32,6 +32,20 @@ Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Vi
 
 Build the React frontend, set `ADMIN_EMAIL`, `PUBLIC_URL`, all `SMTP_*` settings, `MAIL_FROM`, and `NODE_ENV=production` in the server environment, then run `npm start` from the project root. The Express server serves `frontend/dist` and the API from the same origin. Use HTTPS in production; account cookies are marked Secure when `NODE_ENV=production`.
 
+## Deploying with Netlify and Render
+
+This project is configured to host the React frontend on Netlify and the Express API on Render. The browser sends API requests to `/api/...` on the Netlify site; Netlify proxies those requests to Render. This keeps the frontend and API same-origin in the browser, which allows the session cookie to work without configuring the browser for cross-site requests.
+
+1. Push the repository to GitHub and create a Render Blueprint from it using `render.yaml`. The service is named `portfolio-api`. Render supplies `PORT`; do not set it manually.
+2. In Render's service environment, set `FRONTEND_ORIGIN` and `PUBLIC_URL` to the exact public Netlify site origin, for example `https://tanay-port-folio.netlify.app` (no trailing slash). Set `ADMIN_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` to your own values. `NODE_ENV=production` is declared in `render.yaml`.
+3. Deploy the Render service and check `https://portfolio-api.onrender.com/api/health`. It should return `{"ok":true}`. If Render assigned a different service URL, edit the `/api/*` target in `netlify.toml` to that exact URL and redeploy Netlify.
+4. Import the same GitHub repository into Netlify. The checked-in `netlify.toml` sets the frontend base directory to `frontend`, builds with `npm run build`, and publishes `dist`. Confirm the Netlify site URL matches the `FRONTEND_ORIGIN` and `PUBLIC_URL` configured in Render.
+5. After Netlify deploys, open `https://your-site.netlify.app/api/health`. It should also return `{"ok":true}` through the Netlify proxy. Then test the public site and sign-in/admin flows.
+
+The backend's CORS allow-origin is configured from `FRONTEND_ORIGIN` (with the current Netlify URL as a fallback), and credentials are enabled. For the recommended Netlify proxy setup, the browser itself calls the Netlify origin, so the proxy is the key connection; the backend origin must still match the site for allowed cross-origin requests and same-origin checks. A successful Render health check only confirms that the API process is up. A 404 on the Netlify `/api/...` path usually means the Netlify rewrite still points at the placeholder or wrong Render URL, or the requested API route does not exist.
+
+The API currently stores site content, accounts, and reviews as JSON files in `backend/data/`. Render's local filesystem is ephemeral unless you attach persistent storage. For production, attach a persistent disk to the Render service mounted at the repository's `backend/data/` directory, or move this data to a managed database; otherwise redeploys or instance replacement can erase it. In-memory login sessions are also cleared whenever the backend restarts, so users may need to sign in again.
+
 ## Admin and content
 
 The admin panel supports:

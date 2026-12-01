@@ -15,7 +15,7 @@ import cors from "cors";
 
 const app = express();
 app.use(cors({
-    origin: "https://tanay-port-folio.netlify.app",
+    origin: process.env.FRONTEND_ORIGIN || "https://tanay-port-folio.netlify.app",
     credentials: true
 }));
 app.use(express.json());
