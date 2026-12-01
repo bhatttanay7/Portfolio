@@ -5,7 +5,7 @@
 
 [[redirects]]
   from = "/api/*"
-  to = "https://portfolio-api.onrender.com/api/:splat"
+  to = "https://portfolio-2-7tng.onrender.com/api/:splat"
   status = 200
   force = true
 

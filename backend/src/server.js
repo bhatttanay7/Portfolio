@@ -13,9 +13,10 @@ import { readReviews, updateReviews } from "./reviewStore.js";
 import { readSite, saveSite } from "./store.js";
 import cors from "cors";
 
+const frontendOrigin = (process.env.FRONTEND_ORIGIN || "https://tanay-port-folio.netlify.app").replace(/\/+$/, "");
 const app = express();
 app.use(cors({
-    origin: process.env.FRONTEND_ORIGIN || "https://tanay-port-folio.netlify.app",
+    origin: frontendOrigin,
     credentials: true
 }));
 app.use(express.json());
@@ -113,8 +114,7 @@ function isSameOrigin(req) {
   try {
     const parsedOrigin = new URL(origin);
     if (parsedOrigin.host === req.get("host")) return true;
-    const configuredOrigin = process.env.FRONTEND_ORIGIN;
-    if (configuredOrigin && parsedOrigin.origin === configuredOrigin.replace(/\/$/, "")) return true;
+    if (parsedOrigin.origin === frontendOrigin) return true;
     return process.env.NODE_ENV !== "production"
       && parsedOrigin.protocol === "http:"
       && ["localhost", "127.0.0.1"].includes(parsedOrigin.hostname);

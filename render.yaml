@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: portfolio-api
+    name: portfolio-2
     runtime: node
     plan: free
     buildCommand: npm install --prefix backend
