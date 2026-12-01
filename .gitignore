@@ -1,0 +1,8 @@
+node_modules/
+frontend/dist/
+backend/node_modules/
+backend/.env
+backend/data/site.json
+backend/data/site.json.tmp
+backend/data/users.json
+backend/data/users.json.tmp
