@@ -75,11 +75,25 @@ Now create a separate pgAdmin connection:
 
 If pgAdmin says `failed to resolve host 'dpg-...-a'`, the Host field still has Render's **internal** hostname (shown in the dashboard's **Hostname** field). Replace it with the external hostname from **External Database URL**: use the part after `@` and before `/`, or before `:5432` if the URL includes a port. If it still fails, confirm the database status is **Available**, the new username/password are being used, and your computer's public IP is allowed in Render's **Networking** settings. Do not share the connection URL or screenshots containing credentials.
 
-If pgAdmin reports `SQLSTATE 42501: permission denied for table primarytable`, the connected database role cannot read that table. `primarytable` is not a table used by this portfolio or its MySQL importer. To inspect the migrated portfolio data, expand `public` → **Tables** and open `portfolio_site`, `portfolio_users`, or `portfolio_reviews`. The site content is stored as JSON in `portfolio_site`. Do not run broad `GRANT` commands; if you need a separate `primarytable`, ask its owner to grant your account the minimum required access.
+If pgAdmin reports `SQLSTATE 42501: permission denied for table primarytable`, check the `db=` value in the Render log. In the supplied log, pgAdmin ran `SELECT * FROM public.primarytable` while connected to database `postgres`, not the app database `portfolio_db_osu0`. In pgAdmin, either set **Connection → Maintenance database** to `portfolio_db_osu0`, or expand **Databases**, right-click `portfolio_db_osu0`, and open **Query Tool** from there. `primarytable` is not used by this portfolio or its importer; inspect `public.portfolio_site`, `public.portfolio_users`, or `public.portfolio_reviews` instead. The site content is stored as JSON in `portfolio_site`. Do not run broad `GRANT` commands.
 
 **Data-retention warning:** your Render dashboard screenshot says this free database is scheduled to expire on **December 31, 2026**. Upgrade to a paid plan or export/backup the data before the date shown in Render; otherwise Render may delete the database.
 
-The backend creates the database schema when it starts with `DATABASE_URL`. The MySQL export was previously checked with a dry run only; its rows will not appear in Render until you complete the actual import below. The account table contains personal information and password hashes, so do not share its contents or screenshots.
+The backend creates the database schema when it starts with `DATABASE_URL`. The MySQL export has been imported into `portfolio_db_osu0` and verified: 8 projects, 8 posts, 3 services, 3 users, and 0 reviews. The account table contains personal information and password hashes, so do not share its contents or screenshots.
+
+### If a newly registered account is missing from PostgreSQL
+
+1. In pgAdmin, select `portfolio_db_osu0`, refresh **Schemas → public → Tables**, and inspect `portfolio_users` (not `primarytable`). Make sure Query Tool was opened on this database, not the default `postgres` database. To check recent accounts without displaying password hashes, run:
+
+   ```sql
+   SELECT id, name, email, role, created_at
+   FROM public.portfolio_users
+   ORDER BY created_at DESC;
+   ```
+
+2. If you registered while running the app locally, check `backend/.env`. Without `DATABASE_URL`, the local backend saves accounts to `backend/data/users.json`, not PostgreSQL. That local file does not automatically sync with Render.
+3. If you registered on the deployed website, open the Render web service's **Environment** settings and confirm `DATABASE_URL` points to the `portfolio-db` **internal** connection. If you rotated the database credential, sync the Blueprint (if managed by it) or update this environment variable and redeploy.
+4. The health endpoint returning `{"ok":true}` alone does not prove the backend is using PostgreSQL: it also returns success when the local JSON fallback is active. After fixing the environment, register a new test account on the deployed site and refresh `portfolio_users`.
 
 ### Importing the local MySQL database
 
