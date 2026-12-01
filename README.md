@@ -75,6 +75,8 @@ Now create a separate pgAdmin connection:
 
 If pgAdmin says `failed to resolve host 'dpg-...-a'`, the Host field still has Render's **internal** hostname (shown in the dashboard's **Hostname** field). Replace it with the external hostname from **External Database URL**: use the part after `@` and before `/`, or before `:5432` if the URL includes a port. If it still fails, confirm the database status is **Available**, the new username/password are being used, and your computer's public IP is allowed in Render's **Networking** settings. Do not share the connection URL or screenshots containing credentials.
 
+If pgAdmin reports `SQLSTATE 42501: permission denied for table primarytable`, the connected database role cannot read that table. `primarytable` is not a table used by this portfolio or its MySQL importer. To inspect the migrated portfolio data, expand `public` → **Tables** and open `portfolio_site`, `portfolio_users`, or `portfolio_reviews`. The site content is stored as JSON in `portfolio_site`. Do not run broad `GRANT` commands; if you need a separate `primarytable`, ask its owner to grant your account the minimum required access.
+
 **Data-retention warning:** your Render dashboard screenshot says this free database is scheduled to expire on **December 31, 2026**. Upgrade to a paid plan or export/backup the data before the date shown in Render; otherwise Render may delete the database.
 
 The backend creates the database schema when it starts with `DATABASE_URL`. The MySQL export was previously checked with a dry run only; its rows will not appear in Render until you complete the actual import below. The account table contains personal information and password hashes, so do not share its contents or screenshots.
