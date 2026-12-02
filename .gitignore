@@ -5,3 +5,4 @@ frontend/dist/
 .env.*
 !.env.example
 backend/data/
+/image.png

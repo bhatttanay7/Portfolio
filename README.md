@@ -141,6 +141,8 @@ The admin panel supports:
 
 Without `DATABASE_URL`, portfolio content is persisted in `backend/data/site.json`; account records and password hashes are in `backend/data/users.json`. Keep local files and database backups private. The old starter portfolio is migrated to Tanay's full-stack profile on first load. Use strong environment secrets before exposing the service publicly. There is no email verification or password recovery flow; users who forget their password need administrator assistance.
 
+Open `/admin` directly to reach the protected content editor. It manages portfolio content and appearance, not account passwords. Never commit passwords or database credentials to Git; recover an existing account through a secure server-side process.
+
 ## Routes
 
 - `/` — portfolio home page

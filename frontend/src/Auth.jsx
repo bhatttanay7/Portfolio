@@ -46,10 +46,12 @@ function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false }) {
     }
   };
 
-  const title = mode === "register" ? "Create your account" : "Welcome back";
+  const title = mode === "register" ? "Create your account" : adminRedirect ? "Administrator sign in" : "Welcome back";
   const intro = mode === "register"
     ? "Register to unlock full project case studies and developer articles."
-    : "Sign in to continue to members-only case studies and articles.";
+    : adminRedirect
+      ? "Sign in with the administrator account to manage your portfolio, projects, and articles."
+      : "Sign in to continue to members-only case studies and articles.";
 
   return <AuthLayout site={site} dark={dark} toggle={toggle}>
     <Link className="back-link" to="/">← Back to portfolio</Link>
@@ -73,7 +75,7 @@ function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false }) {
       </div>{mode === "register" && <small>Use at least 12 characters.</small>}</label>
       {mode === "login" && <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={values.rememberMe} onChange={(event) => update("rememberMe", event.target.checked)} /><span>Remember me</span></label></div>}
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <button className="button auth-submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</button>
+      <button className="button auth-submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : adminRedirect ? "Open admin panel" : "Sign in"}</button>
       {mode === "login" && !adminRedirect && <p className="auth-switch">New here? <Link to={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p>}
       {mode === "register" && <p className="auth-switch">Already have an account? <Link to={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link></p>}
     </form>}
