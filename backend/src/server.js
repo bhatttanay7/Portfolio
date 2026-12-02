@@ -13,7 +13,7 @@ import { readSite, saveSite } from "./store.js";
 import cors from "cors";
 import { databaseEnabled, initializeDatabase, pool } from "./database.js";
 
-const frontendOrigin = (process.env.FRONTEND_ORIGIN || "https://tanay-port-folio.netlify.app").replace(/\/+$/, "");
+const frontendOrigin = (process.env.FRONTEND_ORIGIN || "https://tanay-port-folio-7.netlify.app").replace(/\/+$/, "");
 const app = express();
 app.use(cors({
     origin: frontendOrigin,
@@ -103,7 +103,7 @@ const siteSchema = z.object({
 app.get("/api/health", async (_req, res, next) => {
   try {
     if (databaseEnabled) await pool.query("SELECT 1");
-    res.json({ ok: true });
+    res.json({ ok: true, storage: databaseEnabled ? "postgresql" : "local-json" });
   } catch (error) {
     next(error);
   }
@@ -271,7 +271,7 @@ app.post("/api/auth/register", requireSameOrigin, rateLimit({ windowMs: 15 * 60 
         name,
         email,
         passwordHash,
-        role: "member",
+        role: isAdminEmail(email) ? "admin" : "member",
         createdAt: new Date().toISOString()
       });
       return { users, result: "created" };

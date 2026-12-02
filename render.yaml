@@ -16,7 +16,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: FRONTEND_ORIGIN
-        sync: false
+        value: https://tanay-port-folio-7.netlify.app
       - key: DATABASE_URL
         fromDatabase:
           name: portfolio-db

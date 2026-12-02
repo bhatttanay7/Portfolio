@@ -238,7 +238,7 @@ function Admin({ site, setSite, api, dark, toggle }) {
   };
 
   if (checking) return <main className="loading-state"><div className="loading-mark">✳</div><h1>Checking admin access…</h1></main>;
-  if (!authenticated) return <AuthPage api={api} site={site} dark={dark} toggle={toggle} mode="login" admin />;
+  if (!authenticated) return <AuthPage api={api} site={site} dark={dark} toggle={toggle} mode="login" adminRedirect />;
 
   const tabs = [["overview", "Overview"], ["profile", "Profile"], ["content", "Content"], ["websites", "Manage websites"], ["layout", "Layout & theme"]];
   const nav = draft.navigation;

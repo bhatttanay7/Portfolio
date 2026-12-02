@@ -35,12 +35,12 @@ Build the React frontend, set `DATABASE_URL`, `ADMIN_EMAIL`, and `NODE_ENV=produ
 This project is configured to host the React frontend on Netlify and the Express API on Render. The browser sends API requests to `/api/...` on the Netlify site; Netlify proxies those requests to Render. This keeps the frontend and API same-origin in the browser, which allows the session cookie to work without configuring the browser for cross-site requests.
 
 1. Push the repository to GitHub and sync the Render Blueprint from `render.yaml`. It defines the `portfolio-2` web service and a `portfolio-db` PostgreSQL database; the web service receives `DATABASE_URL` from the database's internal connection string. Render supplies `PORT`; do not set it manually. If your existing web service is not Blueprint-managed, create/attach a Render PostgreSQL database and set that service's `DATABASE_URL` to the database's **internal** connection string.
-2. In Render's service environment, set `FRONTEND_ORIGIN` to the exact public Netlify site origin, for example `https://tanay-port-folio.netlify.app` (no trailing slash), and set `ADMIN_EMAIL` to the address that should have admin access. `NODE_ENV=production` is declared in `render.yaml`.
-3. The current Render service is available at `https://portfolio-2-7tng.onrender.com`; check its `/api/health` URL, which should return `{"ok":true}`. If Render assigns a different service URL, edit the `/api/*` target in `netlify.toml` to that exact URL and redeploy Netlify.
-4. Import the same GitHub repository into Netlify. The checked-in `netlify.toml` sets the frontend base directory to `frontend`, builds with `npm run build`, and publishes `dist`. Confirm the Netlify site URL matches the `FRONTEND_ORIGIN` configured in Render.
-5. After Netlify deploys, open `https://your-site.netlify.app/api/health`. It should also return `{"ok":true}` through the Netlify proxy. Then test the public site and sign-in/admin flows.
+2. In Render's service environment, set `FRONTEND_ORIGIN` to `https://tanay-port-folio-7.netlify.app` (no trailing slash), and set `ADMIN_EMAIL` to `bhatttanay24@gmail.com`. `NODE_ENV=production` is declared in `render.yaml`.
+3. The current Render service is available at `https://portfolio-2-7tng.onrender.com`; check its `/api/health` URL, which should return `{"ok":true,"storage":"postgresql"}`. If Render assigns a different service URL, edit the `/api/*` target in `netlify.toml` to that exact URL and redeploy Netlify.
+4. Import the same GitHub repository into Netlify. The checked-in `netlify.toml` sets the frontend base directory to `frontend`, builds with `npm run build`, and publishes `dist`. Set the Netlify site's custom domain to `tanay-port-folio-7.netlify.app` and confirm it matches `FRONTEND_ORIGIN` in Render.
+5. After Netlify deploys, open `https://tanay-port-folio-7.netlify.app/api/health`. It should return `{"ok":true,"storage":"postgresql"}` through the Netlify proxy. If `storage` is `local-json`, registrations are not going to PostgreSQL.
 
-The backend's CORS allow-origin ![alt text](image.png)th the current Netlify URL as a fallback), credentials are enabled, and trailing slashes are normalized. The frontend calls relative `/api/...` URLs, so Netlify's rewrite proxies those requests to Render and keeps session cookies same-origin. `VITE_API_URL` is not read by the current frontend; remove that unused variable from Netlify rather than relying on it to route requests. A successful Render health check only confirms that the API process and database connection are up. A 404 on the Netlify `/api/...` path usually means the Netlify rewrite targets the wrong Render URL, or the requested API route does not exist.
+The backend's CORS allow-origin uses `FRONTEND_ORIGIN` (with the current Netlify URL as a fallback), credentials are enabled, and trailing slashes are normalized. The frontend calls relative `/api/...` URLs, so Netlify's rewrite proxies those requests to Render and keeps session cookies same-origin. `VITE_API_URL` is not read by the current frontend; remove that unused variable from Netlify rather than relying on it to route requests. A 404 on the Netlify `/api/...` path usually means the Netlify rewrite targets the wrong Render URL, or the requested API route does not exist.
 
 ### Connect Render PostgreSQL to pgAdmin 4 (Windows)
 
@@ -67,7 +67,7 @@ Now create a separate pgAdmin connection:
 3. On **Connection**, copy the details from Render's **external** connection URL/details, using the new credential:
    - **Host name/address:** only the external hostname. In `postgresql://USER:PASSWORD@HOST/DATABASE`, it is the part after `@` and before `/`. If the URL includes `:5432`, stop before the colon instead. Do not include the scheme, username, password, `@`, or port. Do not use the internal hostname shown in the Render **Hostname** field.
    - **Port:** `5432`.
-   - **Maintenance database:** the exact database name from Render's **Database** field / final URL segment. Your screenshots show `portfolio_db_osu0`; use the value currently displayed in your dashboard.
+   - **Maintenance database:** the exact database name from Render's **Database** field / final URL segment. The provided pgAdmin screenshot shows `portfolio_db_osu0`, while the checked-in `render.yaml` currently names its database `tanay_portfolio`. Confirm which database the Render service's `DATABASE_URL` actually targets, and connect pgAdmin to that same database.
    - **Username** and **Password:** enter them in their separate fields. Never paste the complete URL into **Host name/address**.
    - **Save password?** is optional; use it only on a trusted computer.
 4. Open **Parameters**. In the existing **SSL mode** row, change `prefer` to `require`.
@@ -79,11 +79,20 @@ If pgAdmin reports `SQLSTATE 42501: permission denied for table primarytable`, c
 
 **Data-retention warning:** your Render dashboard screenshot says this free database is scheduled to expire on **December 31, 2026**. Upgrade to a paid plan or export/backup the data before the date shown in Render; otherwise Render may delete the database.
 
-The backend creates the database schema when it starts with `DATABASE_URL`. The MySQL export has been imported into `portfolio_db_osu0` and verified: 8 projects, 8 posts, 3 services, 3 users, and 0 reviews. The account table contains personal information and password hashes, so do not share its contents or screenshots.
+The backend creates the database schema when it starts with `DATABASE_URL`. The account table contains personal information and password hashes, so do not share its contents or screenshots.
 
 ### If a newly registered account is missing from PostgreSQL
 
-1. In pgAdmin, select `portfolio_db_osu0`, refresh **Schemas → public → Tables**, and inspect `portfolio_users` (not `primarytable`). Make sure Query Tool was opened on this database, not the default `postgres` database. To check recent accounts without displaying password hashes, run:
+1. In pgAdmin, select `portfolio_db_osu0`, refresh **Schemas → public → Tables**, and inspect `portfolio_users` (not `primarytable`). Make sure Query Tool was opened on this database, not the default `postgres` database. First verify the active database and row counts:
+
+   ```sql
+   SELECT
+     current_database() AS database_name,
+     (SELECT COUNT(*) FROM public.portfolio_users) AS users,
+     (SELECT COUNT(*) FROM public.portfolio_site) AS site_rows;
+   ```
+
+   The provided screenshot reports database `portfolio_db_osu0`, 0 users, and 1 site row. Compare `database_name` with the database name in the Render service's configured `DATABASE_URL`; the screenshot's database name differs from `render.yaml`'s `tanay_portfolio`. Check recent accounts without displaying password hashes:
 
    ```sql
    SELECT id, name, email, role, created_at
@@ -91,9 +100,9 @@ The backend creates the database schema when it starts with `DATABASE_URL`. The 
    ORDER BY created_at DESC;
    ```
 
-2. If you registered while running the app locally, check `backend/.env`. Without `DATABASE_URL`, the local backend saves accounts to `backend/data/users.json`, not PostgreSQL. That local file does not automatically sync with Render.
-3. If you registered on the deployed website, open the Render web service's **Environment** settings and confirm `DATABASE_URL` points to the `portfolio-db` **internal** connection. If you rotated the database credential, sync the Blueprint (if managed by it) or update this environment variable and redeploy.
-4. The health endpoint returning `{"ok":true}` alone does not prove the backend is using PostgreSQL: it also returns success when the local JSON fallback is active. After fixing the environment, register a new test account on the deployed site and refresh `portfolio_users`.
+2. If you registered while running the app locally, check `backend/.env`. Without `DATABASE_URL`, the local backend saves accounts to `backend/data/users.json`, not PostgreSQL. That local file does not automatically sync with Render. To write local registrations to PostgreSQL, configure the local backend with the correct PostgreSQL `DATABASE_URL` and `PGSSL=true` for an external Render connection; never commit or share the connection string.
+3. If you registered on the deployed website, open the Render web service's **Environment** settings and confirm `DATABASE_URL` points to the intended `portfolio-db` **internal** connection. The pgAdmin connection must point to the same database. If you rotated the database credential, sync the Blueprint (if managed by it) or update this environment variable and redeploy.
+4. Check `/api/health`: `storage` is `postgresql` when the backend has a database connection and `local-json` when it does not. After fixing the environment, register a new test account on the deployed site and refresh `portfolio_users`.
 
 ### Importing the local MySQL database
 
