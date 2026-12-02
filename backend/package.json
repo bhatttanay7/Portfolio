@@ -6,7 +6,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
-    "db:import:mysql": "node src/importMysqlDump.js"
+    "db:import:mysql": "node src/importMysqlDump.js",
+    "admin:hash": "node src/adminPasswordHash.js"
   },
   "dependencies": {
     "cors": "^2.8.6",

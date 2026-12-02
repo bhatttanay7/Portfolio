@@ -28,7 +28,7 @@ Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Vi
 
 ## Production
 
-Build the React frontend, set `DATABASE_URL`, `ADMIN_EMAIL`, and `NODE_ENV=production` in the server environment, then run `npm start` from the project root. The Express server serves `frontend/dist` and the API from the same origin. With `DATABASE_URL` set, site content, accounts, and reviews are stored in PostgreSQL tables. Without it, local development continues to use `backend/data/` JSON files. Use HTTPS in production; account cookies are marked Secure when `NODE_ENV=production`.
+Build the React frontend, set `DATABASE_URL`, `ADMIN_EMAIL`, and `NODE_ENV=production` in the server environment, then run `npm start` from the project root. The Express server serves `frontend/dist` and the API from the same origin. With `DATABASE_URL` set, site content, member accounts, administrator accounts, and reviews are stored in PostgreSQL tables. Without it, local development continues to use `backend/data/` JSON files. Use HTTPS in production; account cookies are marked Secure when `NODE_ENV=production`.
 
 ## Deploying with Netlify and Render
 
@@ -79,7 +79,7 @@ If pgAdmin reports `SQLSTATE 42501: permission denied for table primarytable`, c
 
 **Data-retention warning:** your Render dashboard screenshot says this free database is scheduled to expire on **December 31, 2026**. Upgrade to a paid plan or export/backup the data before the date shown in Render; otherwise Render may delete the database.
 
-The backend creates the database schema when it starts with `DATABASE_URL`. The account table contains personal information and password hashes, so do not share its contents or screenshots.
+The backend creates the database schema when it starts with `DATABASE_URL`. Account tables contain personal information and password hashes, so do not share their contents or screenshots.
 
 ### If a newly registered account is missing from PostgreSQL
 
@@ -142,6 +142,25 @@ The admin panel supports:
 Without `DATABASE_URL`, portfolio content is persisted in `backend/data/site.json`; account records and password hashes are in `backend/data/users.json`. Keep local files and database backups private. The old starter portfolio is migrated to Tanay's full-stack profile on first load. Use strong environment secrets before exposing the service publicly. There is no email verification or password recovery flow; users who forget their password need administrator assistance.
 
 Open `/admin` directly to reach the protected content editor. It manages portfolio content and appearance, not account passwords. Never commit passwords or database credentials to Git; recover an existing account through a secure server-side process.
+
+### PostgreSQL administrator accounts
+
+On backend startup, `portfolio_admins` is created and existing administrator accounts are moved from `portfolio_users` into it, preserving their IDs, password hashes, activation fields, and liked-item data. Accounts with the configured `ADMIN_EMAIL` are included even if their old role was `member`. The existing `portfolio_site` content and reviews are not modified by this migration.
+
+To add an administrator or reset one whose password is unknown:
+
+1. Run `npm.cmd --prefix backend run admin:hash` in an interactive terminal. Enter and confirm a new password when prompted; input is hidden. Copy the generated `scrypt$...` hash, not the password.
+2. In pgAdmin's Query Tool for the same database used by Render, run the following, replacing the example name, email, and hash:
+
+   ```sql
+   INSERT INTO public.portfolio_admins (name, email, password_hash)
+   VALUES ('New Admin', lower('admin@example.com'), 'scrypt$PASTE_GENERATED_HASH_HERE')
+   ON CONFLICT (email) DO UPDATE
+   SET name = EXCLUDED.name,
+       password_hash = EXCLUDED.password_hash;
+   ```
+
+The table generates the ID and creation timestamp. Use a newly chosen password; do not reuse a password shown in a screenshot or chat. The application reads administrator sign-ins from this table, while regular public registration cannot create production administrator accounts.
 
 ## Routes
 

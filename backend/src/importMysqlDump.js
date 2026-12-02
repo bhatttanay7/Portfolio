@@ -67,7 +67,7 @@ async function importDump() {
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('portfolio-mysql-import'))");
-    await client.query("LOCK TABLE portfolio_site, portfolio_users, portfolio_reviews IN ACCESS EXCLUSIVE MODE");
+    await client.query("LOCK TABLE portfolio_site, portfolio_users, portfolio_admins, portfolio_reviews IN ACCESS EXCLUSIVE MODE");
     const alreadyImported = await client.query(
       "SELECT migration_key FROM portfolio_app_imports WHERE migration_key = $1",
       [migrationKey]
@@ -85,8 +85,9 @@ async function importDump() {
       throw new Error('PostgreSQL already contains non-default "site" data. Back it up and resolve it before importing; no rows were changed.');
     }
     const currentUsers = await client.query("SELECT COUNT(*)::int AS count FROM portfolio_users");
+    const currentAdmins = await client.query("SELECT COUNT(*)::int AS count FROM portfolio_admins");
     const currentReviews = await client.query("SELECT COUNT(*)::int AS count FROM portfolio_reviews");
-    if (currentUsers.rows[0].count > 0 || currentReviews.rows[0].count > 0) {
+    if (currentUsers.rows[0].count > 0 || currentAdmins.rows[0].count > 0 || currentReviews.rows[0].count > 0) {
       throw new Error("PostgreSQL already contains accounts or reviews. Back it up and resolve it before importing; no rows were changed.");
     }
 
@@ -98,28 +99,54 @@ async function importDump() {
       [JSON.stringify(merged.site)]
     );
     for (const user of merged.users) {
-      await client.query(
-        `INSERT INTO portfolio_users (
-           id, name, email, password_hash, role, created_at, activated_at,
-           activation_token_hash, activation_expires_at, reset_token_hash,
-           reset_expires_at, liked_project_ids, liked_article_ids
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)`,
-        [
-          user.id,
-          user.name,
-          user.email,
-          user.passwordHash,
-          user.role,
-          user.createdAt,
-          user.activatedAt || null,
-          user.activationTokenHash || null,
-          user.activationExpiresAt ?? null,
-          user.resetTokenHash || null,
-          user.resetExpiresAt ?? null,
-          JSON.stringify(user.likedProjectIds || []),
-          JSON.stringify(user.likedArticleIds || [])
-        ]
-      );
+      const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+      const isAdmin = ["admin", "administrator"].includes(user.role.toLowerCase()) || user.email === adminEmail;
+      if (isAdmin) {
+        await client.query(
+          `INSERT INTO portfolio_admins (
+             id, name, email, password_hash, created_at, activated_at,
+             activation_token_hash, activation_expires_at, reset_token_hash,
+             reset_expires_at, liked_project_ids, liked_article_ids
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb)`,
+          [
+            user.id,
+            user.name,
+            user.email.toLowerCase(),
+            user.passwordHash,
+            user.createdAt,
+            user.activatedAt || null,
+            user.activationTokenHash || null,
+            user.activationExpiresAt ?? null,
+            user.resetTokenHash || null,
+            user.resetExpiresAt ?? null,
+            JSON.stringify(user.likedProjectIds || []),
+            JSON.stringify(user.likedArticleIds || [])
+          ]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO portfolio_users (
+             id, name, email, password_hash, role, created_at, activated_at,
+             activation_token_hash, activation_expires_at, reset_token_hash,
+             reset_expires_at, liked_project_ids, liked_article_ids
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)`,
+          [
+            user.id,
+            user.name,
+            user.email,
+            user.passwordHash,
+            user.role,
+            user.createdAt,
+            user.activatedAt || null,
+            user.activationTokenHash || null,
+            user.activationExpiresAt ?? null,
+            user.resetTokenHash || null,
+            user.resetExpiresAt ?? null,
+            JSON.stringify(user.likedProjectIds || []),
+            JSON.stringify(user.likedArticleIds || [])
+          ]
+        );
+      }
     }
     for (const review of merged.reviews) {
       await client.query(

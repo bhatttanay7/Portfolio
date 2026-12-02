@@ -4,14 +4,14 @@ import { existsSync } from "node:fs";
 import express from "express";
 import helmet from "helmet";
 import path from "node:path";
-import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { readUsers, updateUsers } from "./authStore.js";
+import { readAdminByEmail, readAdminById, readUsers, updateAdminLikes, updateUsers } from "./authStore.js";
 import { readReviews, updateReviews } from "./reviewStore.js";
 import { readSite, saveSite } from "./store.js";
 import cors from "cors";
 import { databaseEnabled, initializeDatabase, pool } from "./database.js";
+import { hashPassword, verifyPassword } from "./password.js";
 
 const frontendOrigin = (process.env.FRONTEND_ORIGIN || "https://tanay-port-folio-7.netlify.app").replace(/\/+$/, "");
 const app = express();
@@ -27,8 +27,6 @@ const sessionCookie = "portfolio_session";
 const regularSessionMs = 8 * 60 * 60 * 1000;
 const rememberedSessionMs = 30 * 24 * 60 * 60 * 1000;
 const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
-const scrypt = promisify(crypto.scrypt);
-const dummyPasswordHash = `scrypt$static-salt$${"0".repeat(128)}`;
 
 const emailSchema = z.email().max(254).transform((email) => email.trim().toLowerCase());
 const passwordSchema = z.string().min(12).max(128);
@@ -179,7 +177,8 @@ function likedIds(user, key) {
 }
 
 function isAdminEmail(email) {
-  return Boolean(process.env.ADMIN_EMAIL) && email === process.env.ADMIN_EMAIL.trim().toLowerCase();
+  return Boolean(process.env.ADMIN_EMAIL)
+    && email.trim().toLowerCase() === process.env.ADMIN_EMAIL.trim().toLowerCase();
 }
 
 function setSessionCookie(res, token, rememberMe) {
@@ -201,7 +200,8 @@ async function findSessionUser(req) {
     sessions.delete(token);
     return null;
   }
-  const user = (await readUsers()).find((item) => item.id === session.userId);
+  const admin = session.accountType === "admin" ? await readAdminById(session.userId) : null;
+  const user = admin || (await readUsers()).find((item) => item.id === session.userId);
   if (!user) {
     sessions.delete(token);
     return null;
@@ -262,9 +262,15 @@ app.post("/api/auth/register", requireSameOrigin, rateLimit({ windowMs: 15 * 60 
 
   try {
     const { name, email, password } = input.data;
+    if (await readAdminByEmail(email)) {
+      return res.status(409).json({ error: "An account with this email already exists. Please sign in." });
+    }
+    if (process.env.NODE_ENV === "production" && isAdminEmail(email)) {
+      return res.status(403).json({ error: "The configured administrator account must be provisioned securely." });
+    }
     const passwordHash = await hashPassword(password);
     const result = await updateUsers((users) => {
-      const existing = users.find((user) => user.email === email);
+      const existing = users.find((user) => user.email.trim().toLowerCase() === email);
       if (existing) return { users, result: "already-registered" };
       users.push({
         id: crypto.randomUUID(),
@@ -290,15 +296,16 @@ app.post("/api/auth/login", requireSameOrigin, rateLimit({ windowMs: 15 * 60 * 1
   const input = z.object({ email: emailSchema, password: z.string().min(1).max(128), rememberMe: z.boolean().optional() }).safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: "Enter a valid email address and password." });
   try {
-    const users = await readUsers();
-    const user = users.find((item) => item.email === input.data.email);
+    const admin = await readAdminByEmail(input.data.email);
+    const user = admin || (await readUsers()).find((item) => item.email.trim().toLowerCase() === input.data.email);
     const passwordValid = await verifyPassword(input.data.password, user?.passwordHash);
     if (!user || !passwordValid) return res.status(401).json({ error: "Email or password is incorrect." });
 
     const rememberMe = input.data.rememberMe === true;
     const token = crypto.randomBytes(32).toString("base64url");
     const duration = rememberMe ? rememberedSessionMs : regularSessionMs;
-    sessions.set(token, { userId: user.id, expiresAt: Date.now() + duration });
+    const accountType = admin || user.role === "admin" || isAdminEmail(user.email) ? "admin" : "user";
+    sessions.set(token, { userId: user.id, accountType, expiresAt: Date.now() + duration });
     setSessionCookie(res, token, rememberMe);
     res.json({ user: safeUser(user) });
   } catch (error) {
@@ -344,23 +351,35 @@ app.put("/api/me/likes", requireSameOrigin, requireAuth, rateLimit({ windowMs: 1
       return res.status(404).json({ error: "That project or article no longer exists." });
     }
 
-    const saved = await updateUsers((users) => {
-      const user = users.find((item) => item.id === req.auth.user.id);
-      if (!user) return { users, result: null };
+    const applyLike = (user) => {
       const likedProjectIds = new Set(likedIds(user, "likedProjectIds"));
       const likedArticleIds = new Set(likedIds(user, "likedArticleIds"));
       const likedIdsForKind = input.data.kind === "project" ? likedProjectIds : likedArticleIds;
       if (input.data.liked) likedIdsForKind.add(input.data.id);
       else likedIdsForKind.delete(input.data.id);
-      user.likedProjectIds = [...likedProjectIds];
-      user.likedArticleIds = [...likedArticleIds];
+      const updatedUser = {
+        ...user,
+        likedProjectIds: [...likedProjectIds],
+        likedArticleIds: [...likedArticleIds]
+      };
       return {
-        users,
+        user: updatedUser,
         result: {
-          likedProjectIds: user.likedProjectIds,
-          likedArticleIds: user.likedArticleIds
+          likedProjectIds: updatedUser.likedProjectIds,
+          likedArticleIds: updatedUser.likedArticleIds
         }
       };
+    };
+    let saved = null;
+    if (databaseEnabled && (req.auth.user.role === "admin" || isAdminEmail(req.auth.user.email))) {
+      saved = await updateAdminLikes(req.auth.user.id, applyLike);
+    }
+    if (!saved) saved = await updateUsers((users) => {
+      const user = users.find((item) => item.id === req.auth.user.id);
+      if (!user) return { users, result: null };
+      const updated = applyLike(user);
+      Object.assign(user, updated.user);
+      return { users, result: updated.result };
     });
     if (!saved) return res.status(401).json({ error: "Sign in to continue." });
     const ids = input.data.kind === "project" ? saved.likedProjectIds : saved.likedArticleIds;
@@ -497,17 +516,3 @@ await initializeDatabase();
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });
-
-async function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derivedKey = await scrypt(password, salt, 64);
-  return `scrypt$${salt}$${derivedKey.toString("hex")}`;
-}
-
-async function verifyPassword(password, hash) {
-  const [algorithm, salt, expectedHex] = (hash || dummyPasswordHash).split("$");
-  if (algorithm !== "scrypt" || !salt || !expectedHex) return false;
-  const actual = await scrypt(password, salt, 64);
-  const expected = Buffer.from(expectedHex, "hex");
-  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected) && Boolean(hash);
-}

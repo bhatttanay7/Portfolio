@@ -41,6 +41,50 @@ export async function initializeDatabase() {
     )
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS portfolio_admins (
+      id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(254) NOT NULL UNIQUE CHECK (email = LOWER(email)),
+      password_hash VARCHAR(255) NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP::text,
+      activated_at TEXT,
+      activation_token_hash TEXT,
+      activation_expires_at BIGINT,
+      reset_token_hash TEXT,
+      reset_expires_at BIGINT,
+      liked_project_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+      liked_article_ids JSONB NOT NULL DEFAULT '[]'::jsonb
+    )
+  `);
+  await withTransaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('portfolio_admins_migration'))");
+    await client.query("LOCK TABLE portfolio_users, portfolio_admins IN SHARE ROW EXCLUSIVE MODE");
+    const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+    await client.query(
+      `INSERT INTO portfolio_admins (
+         id, name, email, password_hash, created_at, activated_at,
+         activation_token_hash, activation_expires_at, reset_token_hash,
+         reset_expires_at, liked_project_ids, liked_article_ids
+       )
+       SELECT DISTINCT ON (LOWER(email))
+         id, name, LOWER(email), password_hash, created_at, activated_at,
+         activation_token_hash, activation_expires_at, reset_token_hash,
+         reset_expires_at, liked_project_ids, liked_article_ids
+       FROM portfolio_users
+       WHERE LOWER(COALESCE(role, '')) IN ('admin', 'administrator')
+          OR ($1 <> '' AND LOWER(email) = $1)
+       ORDER BY LOWER(email), (LOWER(COALESCE(role, '')) = 'admin') DESC, created_at, id
+       ON CONFLICT (email) DO NOTHING`,
+      [adminEmail]
+    );
+    await client.query(
+      `DELETE FROM portfolio_users
+       WHERE LOWER(COALESCE(role, '')) IN ('admin', 'administrator')
+          OR ($1 <> '' AND LOWER(email) = $1)`,
+      [adminEmail]
+    );
+  });
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS portfolio_reviews (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,

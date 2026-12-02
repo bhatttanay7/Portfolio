@@ -6,6 +6,9 @@ import { databaseEnabled, pool, withTransaction } from "./database.js";
 const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data");
 const file = path.join(directory, "users.json");
 let pendingWrite = Promise.resolve();
+const accountColumns = `id, name, email, password_hash, created_at, activated_at,
+                        activation_token_hash, activation_expires_at, reset_token_hash,
+                        reset_expires_at, liked_project_ids, liked_article_ids`;
 
 function userFromRow(row) {
   const user = {
@@ -32,13 +35,26 @@ function userFromRow(row) {
 
 async function readUsersFromDatabase(client = pool) {
   const result = await client.query(
-    `SELECT id, name, email, password_hash, role, created_at, activated_at,
-            activation_token_hash, activation_expires_at, reset_token_hash,
-            reset_expires_at, liked_project_ids, liked_article_ids
+    `SELECT role, ${accountColumns}
      FROM portfolio_users
      ORDER BY created_at, id`
   );
   return result.rows.map(userFromRow);
+}
+
+function adminFromRow(row) {
+  return userFromRow({ ...row, role: "admin" });
+}
+
+async function readAdminFromDatabase(where, value) {
+  const result = await pool.query(
+    `SELECT ${accountColumns}
+     FROM portfolio_admins
+     WHERE ${where}
+     LIMIT 1`,
+    [value]
+  );
+  return result.rows[0] ? adminFromRow(result.rows[0]) : null;
 }
 
 async function writeUsersToDatabase(client, users) {
@@ -79,6 +95,48 @@ export async function readUsers() {
     if (error.code === "ENOENT") return [];
     throw error;
   }
+}
+
+function localAdminMatches(user, emailOrId, field) {
+  const matches = field === "id"
+    ? user.id === emailOrId
+    : user.email?.trim().toLowerCase() === emailOrId;
+  const configuredAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return matches && (user.role === "admin" || (field === "email" && emailOrId === configuredAdminEmail));
+}
+
+export async function readAdminByEmail(email) {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (databaseEnabled) return readAdminFromDatabase("LOWER(email) = $1", normalizedEmail);
+  return (await readUsers()).find((user) => localAdminMatches(user, normalizedEmail, "email")) || null;
+}
+
+export async function readAdminById(id) {
+  if (databaseEnabled) return readAdminFromDatabase("id = $1", id);
+  return (await readUsers()).find((user) => localAdminMatches(user, id, "id")) || null;
+}
+
+export async function updateAdminLikes(id, update) {
+  if (!databaseEnabled) return null;
+  return withTransaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('portfolio_admins_write'))");
+    const result = await client.query(
+      `SELECT ${accountColumns}
+       FROM portfolio_admins
+       WHERE id = $1
+       FOR UPDATE`,
+      [id]
+    );
+    if (!result.rows[0]) return null;
+    const { user, result: updatedResult } = update(adminFromRow(result.rows[0]));
+    await client.query(
+      `UPDATE portfolio_admins
+       SET liked_project_ids = $2::jsonb, liked_article_ids = $3::jsonb
+       WHERE id = $1`,
+      [id, JSON.stringify(user.likedProjectIds || []), JSON.stringify(user.likedArticleIds || [])]
+    );
+    return updatedResult;
+  });
 }
 
 export async function updateUsers(update) {
