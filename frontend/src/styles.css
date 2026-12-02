@@ -537,6 +537,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .auth-submit { width: 100%; min-height: 47px; margin-top: 2px; }
 .auth-submit:disabled { cursor: wait; opacity: .7; }
 .auth-switch { margin: 2px 0 0; color: var(--body-muted); text-align: center; font-size: 11px; }
+.auth-admin-switch { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .auth-error, .auth-message { padding: 12px 13px; border-radius: 10px; font-size: 12px; line-height: 1.6; }
 .auth-error { background: #fff0ef; color: #a33229; }
 .auth-message { background: #edf7f0; color: #236742; }

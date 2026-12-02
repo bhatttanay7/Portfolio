@@ -76,7 +76,10 @@ function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false }) {
       {mode === "login" && <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={values.rememberMe} onChange={(event) => update("rememberMe", event.target.checked)} /><span>Remember me</span></label></div>}
       {error && <p className="auth-error" role="alert">{error}</p>}
       <button className="button auth-submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : adminRedirect ? "Open admin panel" : "Sign in"}</button>
-      {mode === "login" && !adminRedirect && <p className="auth-switch">New here? <Link to={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p>}
+      {mode === "login" && !adminRedirect && <>
+        <p className="auth-switch">New here? <Link to={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p>
+        <p className="auth-switch auth-admin-switch">Administrator? <Link to="/admin">Admin sign in</Link></p>
+      </>}
       {mode === "register" && <p className="auth-switch">Already have an account? <Link to={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link></p>}
     </form>}
   </AuthLayout>;
