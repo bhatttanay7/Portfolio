@@ -23,5 +23,3 @@ services:
           property: connectionString
       - key: ADMIN_EMAIL
         value: bhatttanay24@gmail.com
-      - key: ADMIN_PASSWORD
-        value: bhramport2357
