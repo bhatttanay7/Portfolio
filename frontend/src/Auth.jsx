@@ -13,7 +13,7 @@ function AuthLayout({ site, dark, toggle, children }) {
   </main>;
 }
 
-function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false }) {
+function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false, onLogin }) {
   const location = useLocation();
   const navigate = useNavigate();
   const next = safeRedirect(new URLSearchParams(location.search).get("next"), adminRedirect ? "/admin" : "/");
@@ -38,6 +38,7 @@ function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false }) {
           : { email: values.email, password: values.password, rememberMe: values.rememberMe })
       });
       if (mode === "register") setMessage(result.message);
+      else if (onLogin) await onLogin();
       else navigate(next, { replace: true });
     } catch (requestError) {
       setError(requestError.message);
@@ -85,6 +86,6 @@ function AuthForm({ api, site, dark, toggle, mode, adminRedirect = false }) {
   </AuthLayout>;
 }
 
-export default function AuthPage({ api, site, dark, toggle, mode = "login", adminRedirect = false }) {
-  return <AuthForm api={api} site={site} dark={dark} toggle={toggle} mode={mode} adminRedirect={adminRedirect} />;
+export default function AuthPage({ api, site, dark, toggle, mode = "login", adminRedirect = false, onLogin }) {
+  return <AuthForm api={api} site={site} dark={dark} toggle={toggle} mode={mode} adminRedirect={adminRedirect} onLogin={onLogin} />;
 }

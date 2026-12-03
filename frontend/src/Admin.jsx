@@ -237,8 +237,16 @@ function Admin({ site, setSite, api, dark, toggle }) {
     }
   };
 
+  const finishLogin = async () => {
+    await api("/api/admin/session");
+    const currentSite = await api("/api/admin/site");
+    setSite(currentSite);
+    setDraft(copy(currentSite));
+    setAuthenticated(true);
+  };
+
   if (checking) return <main className="loading-state"><div className="loading-mark">✳</div><h1>Checking admin access…</h1></main>;
-  if (!authenticated) return <AuthPage api={api} site={site} dark={dark} toggle={toggle} mode="login" adminRedirect />;
+  if (!authenticated) return <AuthPage api={api} site={site} dark={dark} toggle={toggle} mode="login" adminRedirect onLogin={finishLogin} />;
 
   const tabs = [["overview", "Overview"], ["profile", "Profile"], ["content", "Content"], ["websites", "Manage websites"], ["layout", "Layout & theme"]];
   const nav = draft.navigation;
