@@ -557,3 +557,140 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .member-gate { padding: 25px 20px; }
   .member-gate .button-row { flex-direction: column; align-items: stretch; }
 }
+
+:root { --gold: #a97924; }
+.dark { --gold: #f0c76e; }
+
+html, body { overflow-x: clip; }
+.site {
+  background-image: radial-gradient(ellipse at 48% -14%, color-mix(in srgb, var(--gold) 5%, transparent), transparent 44%);
+}
+.hero {
+  background:
+    radial-gradient(ellipse at 93% 16%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 35%),
+    radial-gradient(ellipse at 4% 92%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 42%);
+}
+.hero h1 span { text-shadow: 0 0 30px color-mix(in srgb, var(--gold) 22%, transparent); }
+.hero-portrait img, .about-photo img {
+  border: 1px solid color-mix(in srgb, var(--gold) 26%, var(--line));
+  box-shadow: 0 22px 65px color-mix(in srgb, #000 24%, transparent);
+  transition: border-color .25s ease, box-shadow .25s ease, transform .35s ease;
+}
+.portrait-note { border: 1px solid color-mix(in srgb, var(--gold) 44%, transparent); }
+.section-heading .eyebrow, .page-intro .eyebrow { color: var(--gold); }
+.article-cover {
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 55px color-mix(in srgb, #000 18%, transparent);
+  transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+}
+.rich-copy h2 {
+  border-left: 3px solid color-mix(in srgb, var(--gold) 72%, var(--line));
+  padding-left: 13px;
+}
+.review-form textarea { min-height: 132px; }
+.account-summary { box-shadow: 0 10px 34px color-mix(in srgb, #000 7%, transparent); }
+
+.service-card, .project-card, .post-card, .review-card, .public-review-card,
+.review-form, .review-signin, .account-summary, .admin-card, .admin-metrics article,
+.member-gate, .auth-panel, .editor-item, .managed-order-item, .article-cover {
+  transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+}
+.project-image img, .post-image img { transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+.tag { transition: border-color .18s ease, color .18s ease, background .18s ease; }
+.admin-field input, .admin-field textarea, .admin-field select, .auth-field input,
+.review-form textarea, .pagination-jump input {
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.button, .icon-button, .admin-nav, .admin-action-button, .pagination-button, .filter,
+.sidebar-hide-button, .sidebar-show-button, .remove-button, .text-link, .social-link,
+.nav-links a, .mobile-menu a, .footer-navigation a {
+  transition-property: border-color, box-shadow, color, background-color, transform;
+  transition-duration: .2s;
+  transition-timing-function: ease;
+}
+.nav-links a, .mobile-menu a, .footer-navigation a { text-underline-offset: 5px; }
+.nav-links a:hover, .mobile-menu a:hover, .footer-navigation a:hover { text-decoration: underline; text-decoration-color: var(--gold); }
+.admin-nav { border: 1px solid transparent; }
+
+@media (hover: hover) {
+  .service-card:hover, .project-card:hover, .post-card:hover, .review-card:hover,
+  .public-review-card:hover, .review-form:hover, .review-signin:hover, .account-summary:hover,
+  .admin-card:hover, .admin-metrics article:hover, .member-gate:hover, .auth-panel:hover,
+  .editor-item:hover, .managed-order-item:hover {
+    border-color: color-mix(in srgb, var(--gold) 68%, var(--line));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent),
+      0 12px 34px color-mix(in srgb, var(--gold) 14%, transparent);
+  }
+  .service-card:hover, .project-card:hover, .post-card:hover, .review-card:hover,
+  .admin-metrics article:hover { transform: translateY(-4px); }
+  .project-card:hover .project-image img, .post-card:hover .post-image img { transform: scale(1.035); }
+  .hero-portrait:hover img, .about-photo:hover img {
+    border-color: color-mix(in srgb, var(--gold) 82%, var(--line));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent),
+      0 24px 70px color-mix(in srgb, var(--gold) 18%, #000);
+    transform: translateY(-3px);
+  }
+  .button:hover, .icon-button:hover, .admin-nav:hover, .admin-action-button:hover,
+  .pagination-button:hover:not(:disabled), .filter:hover, .sidebar-hide-button:hover,
+  .sidebar-show-button:hover, .remove-button:hover, .like-button:hover:not(:disabled) {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent),
+      0 0 22px color-mix(in srgb, var(--gold) 20%, transparent);
+  }
+  .tag:hover { border-color: color-mix(in srgb, var(--gold) 62%, var(--line)); color: var(--gold); }
+}
+
+.button-outline:hover, .admin-nav:hover, .admin-nav.active,
+.pagination-button:hover:not(:disabled), .filter:hover, .filter.active {
+  border-color: color-mix(in srgb, var(--gold) 72%, var(--line));
+}
+.admin-field input:focus, .admin-field textarea:focus, .admin-field select:focus,
+.auth-field input:focus, .review-form textarea:focus, .search-field:focus-within,
+.pagination-jump input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent),
+    0 0 18px color-mix(in srgb, var(--gold) 12%, transparent);
+}
+.admin-field input:focus-visible, .admin-field textarea:focus-visible, .admin-field select:focus-visible {
+  outline: none;
+}
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline-color: color-mix(in srgb, var(--gold) 68%, transparent);
+}
+.back-to-top { border-color: color-mix(in srgb, var(--gold) 72%, transparent); }
+.account-link:hover, .social-link:hover { color: var(--gold); }
+.contact-actions .social-link:hover { color: var(--gold); }
+.portrait-note:hover {
+  background: var(--accent-hover);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent),
+    0 12px 30px color-mix(in srgb, var(--gold) 16%, #000);
+}
+[data-reveal] {
+  transition: opacity .65s ease var(--reveal-delay, 0ms),
+    transform .65s cubic-bezier(.2, .7, .2, 1) var(--reveal-delay, 0ms),
+    border-color .22s ease, box-shadow .22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-card, .project-card, .post-card, .review-card, .public-review-card,
+  .review-form, .review-signin, .account-summary, .admin-card, .admin-metrics article,
+  .member-gate, .auth-panel, .editor-item, .managed-order-item, .hero-portrait img,
+  .about-photo img, .project-image img, .post-image img, .button, .icon-button,
+  .admin-nav, .admin-action-button, .pagination-button, .filter, .tag, .article-cover,
+  .portrait-note, .social-link {
+    transition-duration: .01ms;
+  }
+}
+@media (hover: hover) {
+  .article-cover:hover {
+    border-color: color-mix(in srgb, var(--gold) 68%, var(--line));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent),
+      0 18px 48px color-mix(in srgb, var(--gold) 16%, #000);
+    transform: translateY(-2px);
+  }
+  .back-to-top:hover {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent),
+      0 12px 30px color-mix(in srgb, var(--gold) 20%, #000);
+  }
+}
